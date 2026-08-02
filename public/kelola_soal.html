@@ -1,0 +1,619 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kelola Soal - CBT App</title>
+
+  <link rel="stylesheet" href="/assets/app.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <style>
+    .question-block {
+      border: 1px solid #e2e8f0;
+      padding: 20px;
+      border-radius: 8px;
+      margin-bottom: 20px;
+      background: #f8fafc;
+    }
+    .question-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 15px;
+      font-weight: 600;
+    }
+    .btn-danger {
+      background: #fee2e2;
+      color: #b91c1c;
+      border: 1px solid #fca5a5;
+    }
+    .btn-danger:hover {
+      background: #fca5a5;
+    }
+    .exam-group {
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 18px;
+      margin-bottom: 18px;
+    }
+    .exam-group-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .badge-active {
+      background: #dcfce7;
+      color: #166534;
+    }
+    .badge-inactive {
+      background: #f1f5f9;
+      color: #64748b;
+    }
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, .5);
+      z-index: 1000;
+      align-items: center;
+      justify-content: center;
+    }
+    .modal-overlay.open {
+      display: flex;
+    }
+    .modal-box {
+      background: #fff;
+      width: min(600px, 92vw);
+      max-height: 88vh;
+      overflow-y: auto;
+      border-radius: 12px;
+      padding: 24px;
+    }
+    .modal-box h2 {
+      margin-bottom: 16px;
+    }
+    .modal-box label {
+      display: block;
+      margin-top: 12px;
+      margin-bottom: 4px;
+      font-size: 14px;
+      color: #475569;
+    }
+    .modal-actions {
+      display: flex;
+      gap: 12px;
+      margin-top: 20px;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <strong>CBT App</strong>
+      <span id="userInfo" class="muted"></span>
+    </div>
+    <div>
+      <button class="button small secondary" onclick="window.location.href='/dashboard.html'" style="margin-right: 10px;">Kembali</button>
+      <button id="logoutButton" class="button small">Keluar</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="card">
+      <p class="eyebrow">Menu Guru</p>
+      <h1>Kelola Ujian & Soal</h1>
+      <p class="muted">Buat mata pelajaran baru dan tambahkan beberapa soal sekaligus. Soal yang sudah tersimpan bisa diedit atau dihapus di bawah.</p>
+    </section>
+
+    <!-- Form Tambah Ujian & Soal -->
+    <section class="card">
+      <h2>Buat / Tambah Soal ke Ujian</h2>
+      <div id="formMessage" class="message hidden"></div>
+
+      <div style="margin-top: 15px;">
+        <div class="grid" style="grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 20px;">
+          <div>
+            <label class="muted">Nama Ujian:</label><br>
+            <input id="examName" placeholder="Contoh: Ujian Matematika Dasar" class="input" style="width: 100%;">
+          </div>
+          <div>
+            <label class="muted">Mata Pelajaran:</label><br>
+            <input id="subjectName" placeholder="Contoh: Matematika" class="input" style="width: 100%;">
+          </div>
+        </div>
+        <div style="margin-bottom: 20px;">
+          <label class="muted">Deskripsi Ujian (opsional):</label><br>
+          <textarea id="examDescription" placeholder="Contoh: Ujian ini menguji pemahaman dasar aljabar dan geometri." class="input" style="width: 100%; height: 60px;"></textarea>
+        </div>
+        <p class="muted" style="margin-bottom:15px; font-size: 13px;">
+          Jika Nama Ujian yang sama sudah pernah dibuat, soal baru akan otomatis ditambahkan ke ujian tersebut (bukan membuat ujian ganda).
+        </p>
+
+        <!-- Wadah untuk form soal dinamis -->
+        <div id="questionsContainer"></div>
+
+        <div style="display: flex; gap: 15px; margin-top: 20px; align-items: center;">
+          <button class="button" style="padding: 10px 20px; background-color: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1; font-weight: 500; cursor: pointer; border-radius: 6px;" onclick="tambahFormSoal()">+ Tambah Soal Lain</button>
+          <button class="button primary" onclick="simpanUjianDanSoal()">Simpan Semua Soal</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Daftar Soal, dikelompokkan per Ujian -->
+    <section class="card">
+      <h2>Daftar Ujian & Soal</h2>
+      <div id="examGroups" style="margin-top: 15px;">
+        <p class="muted" style="text-align:center;">Memuat data...</p>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal Edit Soal -->
+  <div class="modal-overlay" id="editModal">
+    <div class="modal-box">
+      <h2>Edit Soal</h2>
+      <div id="editMessage" class="message hidden"></div>
+
+      <label>Pertanyaan</label>
+      <textarea id="editText" class="input" style="width:100%; height:80px;"></textarea>
+
+      <div class="grid" style="grid-template-columns: 1fr 1fr; gap: 15px;">
+        <div>
+          <label>Pilihan A</label>
+          <input id="editOptA" class="input" style="width:100%;">
+        </div>
+        <div>
+          <label>Pilihan B</label>
+          <input id="editOptB" class="input" style="width:100%;">
+        </div>
+        <div>
+          <label>Pilihan C</label>
+          <input id="editOptC" class="input" style="width:100%;">
+        </div>
+        <div>
+          <label>Pilihan D</label>
+          <input id="editOptD" class="input" style="width:100%;">
+        </div>
+      </div>
+
+      <div class="grid" style="grid-template-columns: 1fr 1fr; gap: 15px;">
+        <div>
+          <label>Kunci Jawaban</label>
+          <select id="editCorrect" class="input" style="width:100%;">
+            <option value="A">A</option>
+            <option value="B">B</option>
+            <option value="C">C</option>
+            <option value="D">D</option>
+          </select>
+        </div>
+        <div>
+          <label>Poin</label>
+          <input id="editPoint" type="number" class="input" style="width:100%;">
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button class="button primary" onclick="simpanEditSoal()">Simpan Perubahan</button>
+        <button class="button secondary" onclick="tutupModalEdit()">Batal</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const token = localStorage.getItem('cbt_token');
+    const user = JSON.parse(localStorage.getItem('cbt_user') || 'null');
+
+    if (!token || !user) {
+      window.location.href = '/login.html';
+    } else if (user.role === 'student') {
+      window.location.href = '/dashboard.html';
+    }
+
+    const headers = {
+      'Authorization': `Bearer ${token}`,
+      'Content-Type': 'application/json'
+    };
+
+    document.getElementById('userInfo').textContent = `— ${user.name} (${user.role})`;
+
+    document.getElementById('logoutButton').addEventListener('click', () => {
+      localStorage.clear();
+      window.location.href = '/login.html';
+    });
+
+    // Variabel untuk melacak ID urutan form soal (form Tambah Soal)
+    let questionCounter = 0;
+
+    // Menyimpan ID soal yang sedang diedit di modal
+    let editingQuestionId = null;
+
+    async function init() {
+      // Langsung munculkan 1 form soal saat halaman dibuka
+      tambahFormSoal();
+      await loadQuestions();
+    }
+
+    // Fungsi untuk menambah form soal secara dinamis
+    function tambahFormSoal() {
+      questionCounter++;
+      const id = questionCounter;
+
+      const html = `
+        <div class="question-block" id="qb-${id}">
+          <div class="question-header">
+            <span>Soal #${id}</span>
+            ${id > 1 ? `<button class="button small btn-danger" onclick="hapusFormSoal(${id})">Hapus Soal Ini</button>` : ''}
+          </div>
+
+          <label class="muted">Pertanyaan:</label><br>
+          <textarea id="qText-${id}" placeholder="Tuliskan soal di sini..." class="input" style="margin-bottom: 15px; width: 100%; height: 80px;"></textarea>
+
+          <div class="grid" style="grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 15px;">
+            <div>
+              <label class="muted">Pilihan A:</label>
+              <input id="qOptA-${id}" placeholder="Jawaban A" class="input">
+            </div>
+            <div>
+              <label class="muted">Pilihan B:</label>
+              <input id="qOptB-${id}" placeholder="Jawaban B" class="input">
+            </div>
+            <div>
+              <label class="muted">Pilihan C:</label>
+              <input id="qOptC-${id}" placeholder="Jawaban C" class="input">
+            </div>
+            <div>
+              <label class="muted">Pilihan D:</label>
+              <input id="qOptD-${id}" placeholder="Jawaban D" class="input">
+            </div>
+          </div>
+
+          <div style="display: flex; gap: 15px; align-items: center;">
+            <div>
+              <label class="muted">Kunci Jawaban:</label><br>
+              <select id="qCorrect-${id}" class="input">
+                <option value="A">A</option><option value="B">B</option>
+                <option value="C">C</option><option value="D">D</option>
+              </select>
+            </div>
+            <div>
+              <label class="muted">Poin:</label><br>
+              <input id="qPoint-${id}" type="number" value="10" class="input" style="width: 100px;">
+            </div>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('questionsContainer').insertAdjacentHTML('beforeend', html);
+    }
+
+    // Fungsi menghapus salah satu form soal (sebelum disimpan)
+    function hapusFormSoal(id) {
+      const el = document.getElementById(`qb-${id}`);
+      if (el) el.remove();
+    }
+
+    // Memuat daftar ujian beserta soal-soalnya (dikelompokkan per ujian)
+    async function loadQuestions() {
+      const container = document.getElementById('examGroups');
+      try {
+        const [examRes, questionRes] = await Promise.all([
+          fetch('/api/admin/exams', { headers }),
+          fetch('/api/admin/questions', { headers })
+        ]);
+
+        const examData = await examRes.json();
+        const questionData = await questionRes.json();
+
+        if (!examRes.ok) throw new Error(examData.message || 'Gagal memuat daftar ujian.');
+        if (!questionRes.ok) throw new Error(questionData.message || 'Gagal memuat daftar soal.');
+
+        const exams = examData.exams || [];
+        const questions = questionData.questions || [];
+
+        if (exams.length === 0) {
+          container.innerHTML = '<p class="muted" style="text-align:center;">Belum ada ujian.</p>';
+          return;
+        }
+
+        // Kelompokkan soal berdasarkan exam_id
+        const questionsByExam = {};
+        questions.forEach(q => {
+          if (!questionsByExam[q.exam_id]) questionsByExam[q.exam_id] = [];
+          questionsByExam[q.exam_id].push(q);
+        });
+
+        container.innerHTML = exams.map(exam => {
+          const examQuestions = questionsByExam[exam.id] || [];
+          const statusBadge = exam.is_active
+            ? '<span class="badge badge-active">Aktif</span>'
+            : '<span class="badge badge-inactive">Nonaktif (tidak tampil ke siswa)</span>';
+
+          const rows = examQuestions.length > 0
+            ? examQuestions.map(q => `
+                <tr>
+                  <td>${q.question_text.length > 50 ? q.question_text.substring(0, 50) + '...' : q.question_text}</td>
+                  <td><strong>${q.correct_answer || '-'}</strong></td>
+                  <td>${q.point}</td>
+                  <td>
+                    <button class="button small secondary" onclick="bukaModalEdit(${q.id})">Edit</button>
+                    <button class="button small btn-danger" onclick="deleteSoal(${q.id})">Hapus</button>
+                  </td>
+                </tr>
+              `).join('')
+            : `<tr><td colspan="4" class="muted" style="text-align:center;">Belum ada soal di ujian ini.</td></tr>`;
+
+          return `
+            <div class="exam-group">
+              <div class="exam-group-header">
+                <div>
+                  <div class="eyebrow">${exam.subject_name || '-'}</div>
+                  <strong style="font-size: 16px;">${exam.title}</strong>
+                  &nbsp;${statusBadge}
+                  <div class="muted" style="font-size: 13px; margin-top: 4px;">${examQuestions.length} soal</div>
+                </div>
+                <button class="button small btn-danger" onclick="deleteExam(${exam.id}, '${exam.title.replace(/'/g, "\\'")}')">Hapus Ujian Ini</button>
+              </div>
+              <table>
+                <thead>
+                  <tr>
+                    <th>Pertanyaan</th>
+                    <th>Kunci</th>
+                    <th>Poin</th>
+                    <th>Aksi</th>
+                  </tr>
+                </thead>
+                <tbody>${rows}</tbody>
+              </table>
+            </div>
+          `;
+        }).join('');
+      } catch (e) {
+        console.error("Gagal load data:", e);
+        container.innerHTML = `<p class="error-text" style="text-align:center;">${e.message}</p>`;
+      }
+    }
+
+    // Mengumpulkan semua data form dan mengirim ke backend (buat ujian + tambah soal)
+    async function simpanUjianDanSoal() {
+      const msg = document.getElementById('formMessage');
+      const examName = document.getElementById('examName').value.trim();
+      const subjectName = document.getElementById('subjectName').value.trim();
+
+      if (!examName) {
+        tampilkanPesan(msg, 'error', 'Nama Ujian harus diisi!');
+        return;
+      }
+
+      if (!subjectName) {
+        tampilkanPesan(msg, 'error', 'Mata Pelajaran harus diisi!');
+        return;
+      }
+
+      // Mengumpulkan semua soal dari form dinamis
+      const questionsData = [];
+      const blocks = document.querySelectorAll('.question-block');
+
+      for (let block of blocks) {
+        const id = block.id.split('-')[1]; // Mendapatkan nomor ID asli
+        const text = document.getElementById(`qText-${id}`).value.trim();
+        const optA = document.getElementById(`qOptA-${id}`).value.trim();
+        const optB = document.getElementById(`qOptB-${id}`).value.trim();
+        const optC = document.getElementById(`qOptC-${id}`).value.trim();
+        const optD = document.getElementById(`qOptD-${id}`).value.trim();
+
+        if (!text || !optA || !optB) {
+          tampilkanPesan(msg, 'error', `Pastikan pertanyaan dan minimal Opsi A & B pada Soal #${id} terisi!`);
+          return;
+        }
+
+        questionsData.push({
+          question_text: text,
+          option_a: optA,
+          option_b: optB,
+          option_c: optC,
+          option_d: optD,
+          correct_answer: document.getElementById(`qCorrect-${id}`).value,
+          point: document.getElementById(`qPoint-${id}`).value
+        });
+      }
+
+      const payload = {
+        exam_title: examName,
+        exam_description: document.getElementById('examDescription').value.trim(),
+        subject_name: subjectName,
+        duration_minutes: 60,
+        questions: questionsData
+      };
+
+      try {
+        const res = await fetch('/api/teacher/exams-with-questions', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(payload)
+        });
+
+        const data = await res.json();
+        if (res.ok) {
+          tampilkanPesan(msg, 'success', 'Ujian beserta semua soal berhasil disimpan!');
+
+          // Reset Form
+          document.getElementById('examName').value = '';
+          document.getElementById('subjectName').value = '';
+          document.getElementById('examDescription').value = '';
+          document.getElementById('questionsContainer').innerHTML = '';
+          questionCounter = 0;
+          tambahFormSoal(); // Sisakan 1 form kosong lagi
+
+          loadQuestions();
+        } else {
+          throw new Error(data.message || 'Gagal menyimpan soal');
+        }
+      } catch (error) {
+        tampilkanPesan(msg, 'error', error.message);
+      }
+    }
+
+    function tampilkanPesan(element, type, text) {
+      element.className = `message ${type}`;
+      element.textContent = text;
+      element.style.display = 'block';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    async function deleteExam(examId, examTitle) {
+      const confirmText = `Yakin ingin menghapus ujian "${examTitle}"?\n\nSemua soal, pilihan jawaban, DAN riwayat nilai siswa yang pernah mengerjakan ujian ini akan ikut terhapus permanen. Tindakan ini tidak bisa dibatalkan.`;
+      if (!confirm(confirmText)) return;
+
+      try {
+        const res = await fetch(`/api/admin/exams/${examId}`, { method: 'DELETE', headers });
+        const data = await res.json();
+        if (res.ok) {
+          loadQuestions();
+        } else {
+          alert(data.message || 'Gagal menghapus ujian.');
+        }
+      } catch (e) {
+        alert('Terjadi kesalahan koneksi.');
+      }
+    }
+
+    async function deleteSoal(id) {
+      if (!confirm('Apakah Anda yakin ingin menghapus soal ini?')) return;
+      try {
+        const res = await fetch(`/api/admin/questions/${id}`, { method: 'DELETE', headers });
+        const data = await res.json();
+        if (res.ok) {
+          if (data.exam_deactivated) {
+            alert(data.message);
+          }
+          loadQuestions();
+        } else {
+          alert(data.message || 'Gagal menghapus soal.');
+        }
+      } catch (e) {
+        alert('Terjadi kesalahan koneksi.');
+      }
+    }
+
+    // ====== FITUR EDIT SOAL ======
+
+    async function bukaModalEdit(id) {
+      try {
+        const res = await fetch(`/api/admin/questions/${id}`, { headers });
+        const data = await res.json();
+
+        if (!res.ok) {
+          alert(data.message || 'Gagal memuat data soal.');
+          return;
+        }
+
+        const q = data.question;
+        editingQuestionId = q.id;
+
+        document.getElementById('editText').value = q.question_text;
+        document.getElementById('editPoint').value = q.point;
+
+        // Kosongkan dulu semua input opsi
+        document.getElementById('editOptA').value = '';
+        document.getElementById('editOptB').value = '';
+        document.getElementById('editOptC').value = '';
+        document.getElementById('editOptD').value = '';
+
+        let correctLabel = 'A';
+        q.options.forEach(opt => {
+          if (opt.option_label === 'A') document.getElementById('editOptA').value = opt.option_text;
+          if (opt.option_label === 'B') document.getElementById('editOptB').value = opt.option_text;
+          if (opt.option_label === 'C') document.getElementById('editOptC').value = opt.option_text;
+          if (opt.option_label === 'D') document.getElementById('editOptD').value = opt.option_text;
+          if (opt.is_correct) correctLabel = opt.option_label;
+        });
+
+        document.getElementById('editCorrect').value = correctLabel;
+
+        // Simpan exam_id & question_order asli supaya tidak berubah saat disimpan
+        document.getElementById('editModal').dataset.examId = q.exam_id;
+        document.getElementById('editModal').dataset.questionOrder = q.question_order;
+
+        document.getElementById('editMessage').className = 'message hidden';
+        document.getElementById('editModal').classList.add('open');
+      } catch (e) {
+        alert('Gagal memuat data soal.');
+      }
+    }
+
+    function tutupModalEdit() {
+      document.getElementById('editModal').classList.remove('open');
+      editingQuestionId = null;
+    }
+
+    async function simpanEditSoal() {
+      const msg = document.getElementById('editMessage');
+      const text = document.getElementById('editText').value.trim();
+      const optA = document.getElementById('editOptA').value.trim();
+      const optB = document.getElementById('editOptB').value.trim();
+      const optC = document.getElementById('editOptC').value.trim();
+      const optD = document.getElementById('editOptD').value.trim();
+      const correct = document.getElementById('editCorrect').value;
+      const point = document.getElementById('editPoint').value;
+
+      if (!text || !optA || !optB) {
+        tampilkanPesan(msg, 'error', 'Pertanyaan dan minimal Opsi A & B wajib diisi!');
+        return;
+      }
+
+      const examId = document.getElementById('editModal').dataset.examId;
+      const questionOrder = document.getElementById('editModal').dataset.questionOrder;
+
+      const options = [
+        { label: 'A', text: optA },
+        { label: 'B', text: optB }
+      ];
+      if (optC) options.push({ label: 'C', text: optC });
+      if (optD) options.push({ label: 'D', text: optD });
+
+      const payload = {
+        exam_id: examId,
+        question_text: text,
+        point: point,
+        question_order: questionOrder,
+        options: options,
+        correct: correct
+      };
+
+      try {
+        const res = await fetch(`/api/admin/questions/${editingQuestionId}`, {
+          method: 'PUT',
+          headers,
+          body: JSON.stringify(payload)
+        });
+
+        const data = await res.json();
+
+        if (res.ok) {
+          tutupModalEdit();
+          loadQuestions();
+        } else {
+          tampilkanPesan(msg, 'error', data.message || 'Gagal menyimpan perubahan.');
+        }
+      } catch (e) {
+        tampilkanPesan(msg, 'error', 'Terjadi kesalahan koneksi.');
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>

@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<title>Kelola Soal</title>
+
+<link rel="stylesheet" href="/assets/app.css">
+
+<style>
+
+.table{
+width:100%;
+border-collapse:collapse;
+margin-top:20px;
+}
+
+.table th,.table td{
+padding:12px;
+border-bottom:1px solid #ddd;
+text-align:left;
+}
+
+.modal{
+display:none;
+position:fixed;
+left:0;
+top:0;
+width:100%;
+height:100%;
+background:rgba(0,0,0,.5);
+}
+
+.modal-content{
+
+background:white;
+
+width:700px;
+
+margin:50px auto;
+
+padding:20px;
+
+border-radius:12px;
+
+}
+
+.modal input,
+.modal textarea,
+.modal select{
+
+width:100%;
+
+padding:10px;
+
+margin-top:8px;
+
+margin-bottom:15px;
+
+}
+
+.actions{
+
+display:flex;
+
+gap:10px;
+
+}
+
+</style>
+
+</head>
+
+<body>
+
+<header class="topbar">
+
+<div>
+
+<strong>CBT App</strong>
+
+<span class="muted">
+Kelola Soal
+</span>
+
+</div>
+
+<button class="button" onclick="location.href='dashboard.html'">
+
+Kembali
+
+</button>
+
+</header>
+
+<main class="container">
+
+<section class="card">
+
+<h1>Kelola Soal</h1>
+
+<p class="muted">
+
+Tambah, edit dan hapus soal.
+
+</p>
+
+<br>
+
+<button class="button primary"
+
+onclick="openModal()">
+
++ Tambah Soal
+
+</button>
+
+<table class="table">
+
+<thead>
+
+<tr>
+
+<th>No</th>
+
+<th>Soal</th>
+
+<th>Ujian</th>
+
+<th>Point</th>
+
+<th>Aksi</th>
+
+</tr>
+
+</thead>
+
+<tbody id="questionBody">
+
+</tbody>
+
+</table>
+
+</section>
+
+</main>
+
+
+<div class="modal"
+
+id="modal">
+
+<div class="modal-content">
+
+<h2>Tambah Soal</h2>
+
+<label>Ujian</label>
+
+<select id="exam"></select>
+
+<label>Pertanyaan</label>
+
+<textarea id="question"></textarea>
+
+<label>Pilihan A</label>
+
+<input id="a">
+
+<label>Pilihan B</label>
+
+<input id="b">
+
+<label>Pilihan C</label>
+
+<input id="c">
+
+<label>Pilihan D</label>
+
+<input id="d">
+
+<label>Jawaban Benar</label>
+
+<select id="correct">
+
+<option>A</option>
+
+<option>B</option>
+
+<option>C</option>
+
+<option>D</option>
+
+</select>
+
+<label>Point</label>
+
+<input id="point" type="number" value="1">
+
+<label>Urutan</label>
+
+<input id="order" type="number" value="1">
+
+<div class="actions">
+
+<button
+class="button primary"
+onclick="saveQuestion()">
+
+Simpan
+
+</button>
+
+<button
+class="button"
+onclick="closeModal()">
+
+Batal
+
+</button>
+
+</div>
+
+</div>
+
+</div>
+
+<script>
+
+const token=localStorage.getItem("cbt_token");
+
+const headers={
+Authorization:`Bearer ${token}`,
+"Content-Type":"application/json"
+};
+
+async function loadQuestions(){
+
+const r=await fetch("/api/admin/questions",{headers});
+
+const data=await r.json();
+
+let html="";
+
+data.questions.forEach((q,i)=>{
+
+html+=`
+
+<tr>
+
+<td>${i+1}</td>
+
+<td>${q.question_text}</td>
+
+<td>${q.exam_title}</td>
+
+<td>${q.point}</td>
+
+<td>
+
+<button
+class="button">
+
+Edit
+
+</button>
+
+<button
+class="button">
+
+Hapus
+
+</button>
+
+</td>
+
+</tr>
+
+`;
+
+});
+
+questionBody.innerHTML=html;
+
+}
+
+async function loadExam(){
+
+const r=await fetch("/api/admin/exams",{headers});
+
+const d=await r.json();
+
+exam.innerHTML=d.exams.map(e=>`
+
+<option
+value="${e.id}">
+
+${e.title}
+
+</option>
+
+`).join("");
+
+}
+
+function openModal(){
+
+modal.style.display="block";
+
+}
+
+function closeModal(){
+
+modal.style.display="none";
+
+}
+
+async function saveQuestion(){
+
+await fetch("/api/admin/questions",{
+
+method:"POST",
+
+headers,
+
+body:JSON.stringify({
+
+exam_id:exam.value,
+
+question_text:question.value,
+
+point:point.value,
+
+question_order:order.value,
+
+correct:correct.value,
+
+options:[
+
+{label:"A",text:a.value},
+
+{label:"B",text:b.value},
+
+{label:"C",text:c.value},
+
+{label:"D",text:d.value}
+
+]
+
+})
+
+});
+
+closeModal();
+
+loadQuestions();
+
+}
+
+loadExam();
+
+loadQuestions();
+
+</script>
+
+</body>
+
+</html>

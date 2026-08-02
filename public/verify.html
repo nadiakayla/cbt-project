@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>Verifikasi Email</title>
+<link rel="stylesheet" href="/assets/app.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
+<body>
+
+<div class="container">
+
+  <div class="card">
+
+    <h2>Verifikasi Email (Demo Latihan)</h2>
+
+    <p>Masukkan email dan kode verifikasi.</p>
+
+    <input
+      id="email"
+      class="input"
+      placeholder="Email"
+    ><br><br>
+
+    <input
+      id="code"
+      class="input"
+      placeholder="Kode Verifikasi"
+    ><br><br>
+
+    <button class="button primary" onclick="verifyEmail()">
+      Verifikasi
+    </button>
+
+    <br><br>
+
+    <div id="msg"></div>
+
+    <br>
+
+    <a href="/login.html">Kembali ke Login</a>
+
+  </div>
+
+</div>
+
+<script>
+
+async function verifyEmail(){
+
+    const res = await fetch('/api/auth/verify-email',{
+
+        method:'POST',
+
+        headers:{
+            'Content-Type':'application/json'
+        },
+
+        body:JSON.stringify({
+
+            email:email.value,
+
+            code:code.value
+
+        })
+
+    });
+
+    const data = await res.json();
+
+    document.getElementById('msg').innerHTML=data.message;
+
+}
+
+</script>
+
+</body>
+</html>

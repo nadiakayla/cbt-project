@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Login - CBT App</title>
+  
+  <link rel="stylesheet" href="/assets/app.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
+<body>
+
+  <main class="center-page">
+    <div class="login-wrapper">
+      <section class="card login-card">
+        <p class="eyebrow">CBT APP</p>
+        <h1>Selamat Datang</h1>
+        <p class="muted login-subtitle">
+          Silakan login menggunakan akun yang telah terdaftar untuk mengakses ujian berbasis komputer.
+        </p>
+
+        <form id="loginForm" class="form">
+          <label>Email</label>
+          <input
+            id="email"
+            type="email"
+            placeholder="Masukkan email"
+            value="siswa@cbt.test"
+            required>
+
+          <label>Password</label>
+          <input
+            id="password"
+            type="password"
+            placeholder="Masukkan password"
+            value="password123"
+            required>
+
+          <button type="submit" class="button primary full">Masuk</button>
+        </form>
+
+        <div id="message" class="message hidden"></div>
+
+        <div class="login-divider">
+          <span>atau</span>
+        </div>
+
+        <div class="verify-card">
+          <div class="verify-icon">📧</div>
+          <div>
+            <h3>Belum verifikasi email?</h3>
+            <p class="muted">Verifikasi akun terlebih dahulu agar dapat login ke sistem CBT.</p>
+            <a href="/verify.html" class="verify-button">Verifikasi Sekarang</a>
+          </div>
+        </div>
+
+        <div class="demo-box">
+          <div class="demo-title">Demo Account</div>
+          <div class="demo-item">
+            <span>Administrator</span>
+            <b>admin@cbt.test</b>
+          </div>
+          <div class="demo-item">
+            <span>Guru</span>
+            <b>guru@cbt.test</b>
+          </div>
+          <div class="demo-item">
+            <span>Siswa</span>
+            <b>siswa@cbt.test</b>
+          </div>
+          <hr>
+          <p>Password semua akun <b>password123</b></p>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const form = document.getElementById('loginForm');
+    const message = document.getElementById('message');
+
+    form.addEventListener('submit', async(e) => {
+      e.preventDefault();
+      
+      message.className = 'message hidden';
+      message.textContent = '';
+
+      try {
+        const response = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            email: document.getElementById('email').value,
+            password: document.getElementById('password').value
+          })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.message || 'Login gagal.');
+        }
+
+        localStorage.setItem('cbt_token', data.token);
+        localStorage.setItem('cbt_user', JSON.stringify(data.user));
+
+        window.location.href = '/dashboard.html';
+
+      } catch(error) {
+        message.className = 'message error';
+        message.textContent = error.message;
+      }
+    });
+  </script>
+</body>
+</html>

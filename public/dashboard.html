@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dashboard - CBT App</title>
+  
+  <link rel="stylesheet" href="/assets/app.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <strong>CBT App</strong>
+      <span id="userInfo" class="muted"></span>
+    </div>
+    <button id="logoutButton" class="button small">Keluar</button>
+  </header>
+
+  <main class="container">
+    <section class="card">
+      <p class="eyebrow">Dashboard</p>
+      <h1>Daftar Ujian</h1>
+      <p class="muted">Siswa dapat mengerjakan ujian aktif. Guru dan admin dapat melihat ringkasan hasil.</p>
+      <div id="message" class="message hidden"></div>
+      <div id="examList" class="grid"></div>
+    </section>
+
+    <section class="card" id="resultsSection">
+      <h2>Hasil / Ringkasan</h2>
+      <div id="resultsBox" class="table-wrap"></div>
+    </section>
+  
+    <!-- TAMBAHAN: Section khusus Guru untuk Kelola Soal -->
+    <section class="card" id="teacherSection" style="display:none">
+      <h2>Kelola Soal Ujian</h2>
+      <br>
+      
+      <button class="button primary" onclick="window.location.href='/kelola_soal.html'">Kelola Soal</button>
+    </section>
+    <!-- AKHIR TAMBAHAN -->
+
+    <section class="card" id="adminUserListSection" style="display:none">
+      <h2>Status Verifikasi Email User (Demo)</h2>
+      <div id="userListBox" class="table-wrap" style="margin-top: 18px;"></div>
+    </section>
+
+    <section class="card" id="adminUserSection" style="display:none">
+      <h2>Tambah Akun Guru / Siswa</h2>
+      <input id="newName" placeholder="Nama" class="input"><br><br>
+      <input id="newEmail" placeholder="Email" class="input"><br><br>
+      <input id="newPassword" placeholder="Password" type="password" class="input"><br><br>
+      <select id="newRole" class="input">
+        <option value="student">Siswa</option>
+        <option value="teacher">Guru</option>
+      </select><br><br>
+      <input id="newClass" placeholder="Kelas (opsional)" class="input"><br><br>
+      <button class="button primary" onclick="createUser()">Simpan Akun</button>
+      <div id="userCreateMsg" class="message hidden"></div>
+    </section>
+  </main>
+
+  <script>
+    const token = localStorage.getItem('cbt_token');
+    const user = JSON.parse(localStorage.getItem('cbt_user') || 'null');
+
+    if (!token || !user) {
+      window.location.href = '/login.html';
+    }
+
+    const headers = { Authorization: `Bearer ${token}` };
+    const userInfo = document.getElementById('userInfo');
+    const examList = document.getElementById('examList');
+    const resultsBox = document.getElementById('resultsBox');
+    const message = document.getElementById('message');
+    const userCreateMsg = document.getElementById('userCreateMsg');
+
+    userInfo.textContent = `— ${user.name} (${user.role})`;
+
+    document.getElementById('logoutButton').addEventListener('click', () => {
+      localStorage.removeItem('cbt_token');
+      localStorage.removeItem('cbt_user');
+      window.location.href = '/login.html';
+    });
+
+    function showMessage(text, type = 'error') {
+      message.className = `message ${type}`;
+      message.textContent = text;
+    }
+
+    async function loadExams() {
+      try {
+        const response = await fetch('/api/exams', { headers });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.message || 'Gagal mengambil data ujian.');
+
+        if (data.exams.length === 0) {
+          examList.innerHTML = '<p class="muted">Belum ada ujian aktif.</p>';
+          return;
+        }
+
+        examList.innerHTML = data.exams.map((exam) => {
+          const status = exam.attempt_status ? `Status: ${exam.attempt_status}` : 'Belum dikerjakan';
+          const score = exam.score !== null && exam.score !== undefined ? `<p>Nilai: <strong>${exam.score}</strong></p>` : '';
+          const studentButton = user.role === 'student'
+            ? `<button class="button primary" onclick="startExam(${exam.id})">Kerjakan Ujian</button>`
+            : `<button class="button primary" onclick="loadExamResults(${exam.id})">Lihat Hasil</button>`;
+
+          return `
+            <article class="exam-card">
+              <p class="eyebrow">${exam.subject_name}</p>
+              <h3>${exam.title}</h3>
+              <p>${exam.description || ''}</p>
+              <p>Durasi: ${exam.duration_minutes} menit</p>
+              <p>${status}</p>
+              ${score}
+              ${studentButton}
+            </article>
+          `;
+        }).join('');
+      } catch (error) {
+        showMessage(error.message);
+      }
+    }
+
+    async function startExam(examId) {
+      try {
+        const response = await fetch(`/api/exams/${examId}/start`, { method: 'POST', headers });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.message || 'Gagal memulai ujian.');
+        window.location.href = `/exam.html?examId=${examId}`;
+      } catch (error) {
+        showMessage(error.message);
+      }
+    }
+
+    async function loadMyResults() {
+      if (user.role !== 'student') {
+        loadAdminSummary();
+        return;
+      }
+      try {
+        const response = await fetch('/api/exams/my-results', { headers });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.message || 'Gagal mengambil hasil.');
+        resultsBox.innerHTML = data.results.length === 0 ? '<p class="muted">Belum ada hasil ujian.</p>' : `
+          <table>
+            <thead><tr><th>Ujian</th><th>Mata Pelajaran</th><th>Status</th><th>Nilai</th></tr></thead>
+            <tbody>
+              ${data.results.map((item) => `<tr><td>${item.title}</td><td>${item.subject_name}</td><td>${item.status}</td><td>${item.score ?? '-'}</td></tr>`).join('')}
+            </tbody>
+          </table>
+        `;
+      } catch (error) {
+        resultsBox.innerHTML = `<p class="error-text">${error.message}</p>`;
+      }
+    }
+
+    async function loadAdminSummary() {
+      try {
+        const response = await fetch('/api/admin/summary', { headers });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.message || 'Gagal mengambil ringkasan.');
+        resultsBox.innerHTML = `
+          <div class="summary-grid" style="margin-bottom: 20px;">
+            <div class="summary-item"><h2>${data.total_users}</h2><span>User</span></div>
+            <div class="summary-item"><h2>${data.total_exams}</h2><span>Ujian</span></div>
+            <div class="summary-item"><h2>${data.total_attempts}</h2><span>Pengerjaan</span></div>
+          </div>
+          <p class="muted">Klik tombol <b>Lihat Hasil</b> pada kartu ujian di atas untuk melihat nilai detail siswa.</p>
+        `;
+      } catch (error) {
+        resultsBox.innerHTML = `<p class="message error">${error.message}</p>`;
+      }
+    }
+
+    async function loadExamResults(examId) {
+      try {
+        const response = await fetch(`/api/exams/${examId}/results`, { headers });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.message || 'Gagal mengambil hasil.');
+        resultsBox.innerHTML = data.results.length === 0 ? '<p class="muted">Belum ada data.</p>' : `
+          <table>
+            <thead><tr><th>Nama</th><th>Email</th><th>Kelas</th><th>Status</th><th>Nilai</th></tr></thead>
+            <tbody>
+              ${data.results.map((i) => `<tr><td>${i.student_name}</td><td>${i.student_email}</td><td>${i.class_name || '-'}</td><td>${i.status}</td><td>${i.score ?? '-'}</td></tr>`).join('')}
+            </tbody>
+          </table>
+        `;
+      } catch (error) {
+        resultsBox.innerHTML = `<p class="error-text">${error.message}</p>`;
+      }
+    }
+
+    async function loadAdminUsers() {
+      const userListBox = document.getElementById('userListBox');
+      try {
+        const response = await fetch('/api/admin/users', { headers });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.message || 'Gagal mengambil data pengguna.');
+        userListBox.innerHTML = `
+          <table>
+            <thead><tr><th>NAMA</th><th>EMAIL</th><th>ROLE</th><th>STATUS</th><th>KODE</th><th>AKSI</th></tr></thead>
+            <tbody>
+              ${data.users.map((u) => `
+                <tr>
+                  <td>${u.name}</td><td>${u.email}</td><td>${u.role}</td>
+                  <td>${u.is_verified ? 'Terverifikasi' : 'Belum verifikasi'}</td>
+                  <td>${u.verification_code || '-'}</td>
+                  <td><button class="button small secondary" onclick="deleteUser(${u.id})">Hapus</button></td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        `;
+      } catch (error) {
+        userListBox.innerHTML = `<p class="message error">${error.message}</p>`;
+      }
+    }
+
+    async function deleteUser(userId) {
+      if (!confirm('Apakah Anda yakin ingin menghapus user ini?')) return;
+      try {
+        const r = await fetch(`/api/admin/users/${userId}`, { method: 'DELETE', headers });
+        if (!r.ok) throw new Error('Gagal menghapus user.');
+        loadAdminUsers();
+      } catch (e) { alert(e.message); }
+    }
+
+    async function createUser() {
+      const r = await fetch('/api/admin/users', {
+        method: 'POST',
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: document.getElementById('newName').value,
+          email: document.getElementById('newEmail').value,
+          password: document.getElementById('newPassword').value,
+          role: document.getElementById('newRole').value,
+          class_name: document.getElementById('newClass').value
+        })
+      });
+      const d = await r.json();
+      if (r.ok) {
+        userCreateMsg.className = 'message success';
+        userCreateMsg.innerHTML = `User berhasil ditambah. <b>Kode: ${d.verificationCode}</b>`;
+        loadAdminUsers();
+      } else {
+        userCreateMsg.className = 'message error';
+        userCreateMsg.innerHTML = d.message;
+      }
+    }
+
+    loadExams();
+    loadMyResults();
+    
+    // TAMBAHAN: Munculkan section Kelola Soal jika rolenya teacher
+    if (user.role === 'teacher') {
+      document.getElementById('teacherSection').style.display = 'block';
+    }
+    // AKHIR TAMBAHAN
+
+    if (user.role === 'admin') {
+      document.getElementById('adminUserSection').style.display = 'block';
+      document.getElementById('adminUserListSection').style.display = 'block';
+      loadAdminUsers();
+    }
+  </script>
+</body>
+</html>
